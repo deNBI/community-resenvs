@@ -16,7 +16,7 @@ from common import GREEN, RED, RESET, ask, check_prerequisites, choose, clone, f
 MOLECULE_DIR = Path(__file__).resolve().parent.parent / "molecule-check"
 OS_VERSIONS = ["22.04", "24.04", "26.04"]
 DEFAULT_OS = "24.04"
-TRIVY_IMAGE = "aquasec/trivy:0.77.0"
+TRIVY_IMAGE = "aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36"
 REQUIREMENTS = [MOLECULE_DIR / "requirements.txt", MOLECULE_DIR / "requirements.yml"]
 VENV_DIR = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "resenv-molecule" / "venv"
 
