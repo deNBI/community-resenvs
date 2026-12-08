@@ -1,0 +1,91 @@
+name: MegaLinter check
+run-name: "MegaLinter check: ${{ inputs.repository }}${{ inputs.ref && format(' @ {0}', inputs.ref) || '' }}"
+
+on:
+  workflow_dispatch:
+    inputs:
+      repository:
+        description: Git URL of the repo to scan
+        required: true
+      ref:
+        description: Branch, tag, commit SHA or refs/pull/<n>/head (empty = default branch)
+        default: ""
+      fail_on_errors:
+        description: Fail the job if MegaLinter reports errors
+        type: boolean
+        default: false
+      tooling_ref:
+        description: Ref of community-resenvs with the config (empty = this run's commit)
+        default: ""
+  workflow_call:
+    inputs:
+      repository: { type: string, required: true }
+      ref: { type: string, default: "" }
+      fail_on_errors: { type: boolean, default: false }
+      tooling_ref: { type: string, default: "" }
+
+permissions:
+  contents: read
+
+env:
+  MEGALINTER_IMAGE: ghcr.io/oxsecurity/megalinter-security:v10.2.0
+
+jobs:
+  megalinter:
+    name: "megalinter: ${{ inputs.repository }}${{ inputs.ref && format(' @ {0}', inputs.ref) || '' }}"
+    runs-on: ubuntu-24.04
+    env:
+      REPO_URL: ${{ inputs.repository }}
+    steps:
+      # Explicit repo so it also works via workflow_call from other repos
+      - uses: actions/checkout@v4
+        with:
+          repository: deNBI/community-resenvs
+          ref: ${{ inputs.tooling_ref || (github.repository == 'deNBI/community-resenvs' && github.sha) || 'main' }}
+
+      - uses: ./.github/actions/clone-target
+        with:
+          repository: ${{ inputs.repository }}
+          ref: ${{ inputs.ref }}
+
+      # MegaLinter only activates ansible-lint when a config file exists
+      - name: Provide default ansible-lint config
+        run: |
+          for f in .ansible-lint .ansible-lint.yml .ansible-lint.yaml .config/ansible-lint.yml .config/ansible-lint.yaml; do
+            [ -f "target/$f" ] && { echo "Using target/$f"; exit 0; }
+          done
+          cp .github/megalinter/ansible-lint.yml target/.ansible-lint
+
+      - name: Run MegaLinter
+        id: megalinter
+        continue-on-error: ${{ !inputs.fail_on_errors }}
+        run: |
+          mkdir -p reports
+          docker run --rm \
+            -v "$PWD/target:/tmp/lint:ro" -v "$PWD/reports:/reports" \
+            -e REPORT_OUTPUT_FOLDER=/reports \
+            -e MARKDOWN_SUMMARY_REPORTER=true \
+            -e SARIF_REPORTER=true \
+            -e FLAVOR_SUGGESTIONS=false \
+            -e FILTER_REGEX_EXCLUDE='(\.git/)' \
+            "$MEGALINTER_IMAGE"
+
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo "## MegaLinter check: \`$REPO_URL\`"
+            echo "Commit \`${TARGET_SHA:-?}\` · result: ${{ steps.megalinter.outcome }}"
+            echo
+            if [ -f reports/megalinter-report.md ]; then
+              sed '/^## Detailed Issues/,$d; 1d' reports/megalinter-report.md
+              echo "Details: see the \`megalinter-reports\` artifact."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: megalinter-reports
+          path: reports/
+          if-no-files-found: ignore

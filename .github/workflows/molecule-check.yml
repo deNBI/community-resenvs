@@ -8,7 +8,7 @@ on:
         description: Git URL of the repo containing the playbook
         required: true
       ref:
-        description: Branch, tag or commit (empty = default branch)
+        description: Branch, tag, commit SHA or refs/pull/<n>/head (empty = default branch)
         default: ""
       playbook:
         description: Playbook path inside the repo (empty = auto-detect)
@@ -23,9 +23,13 @@ on:
         description: Base image (systemd and python3 are added)
         default: ubuntu:24.04
       fail_on_vulns:
-        description: Fail if trivy finds HIGH/CRITICAL vulnerabilities
+        description: Fail if the playbook introduces HIGH/CRITICAL vulnerabilities
         type: boolean
         default: false
+      ignore_unfixed:
+        description: Ignore vulnerabilities without an available fix
+        type: boolean
+        default: true
       tooling_ref:
         description: Ref of community-resenvs with the scenario (empty = this run's commit)
         default: ""
@@ -38,6 +42,7 @@ on:
       check_url: { type: string, default: "http://localhost:3838/test/" }
       image: { type: string, default: "ubuntu:24.04" }
       fail_on_vulns: { type: boolean, default: false }
+      ignore_unfixed: { type: boolean, default: true }
       tooling_ref: { type: string, default: "" }
 
 permissions:
@@ -52,7 +57,6 @@ jobs:
     runs-on: ubuntu-24.04
     env:
       REPO_URL: ${{ inputs.repository }}
-      REPO_REF: ${{ inputs.ref }}
       PLAYBOOK: ${{ inputs.playbook }}
       EXTRA_VARS: ${{ inputs.extra_vars }}
       CHECK_URL: ${{ inputs.check_url }}
@@ -76,11 +80,10 @@ jobs:
           pip install molecule "molecule-plugins[docker]" ansible-core docker
           ansible-galaxy collection install community.docker ansible.posix
 
-      - name: Clone target repository
-        run: |
-          git clone "$REPO_URL" target
-          if [ -n "$REPO_REF" ]; then git -C target checkout "$REPO_REF"; fi
-          echo "TARGET_SHA=$(git -C target rev-parse HEAD)" >> "$GITHUB_ENV"
+      - uses: ./.github/actions/clone-target
+        with:
+          repository: ${{ inputs.repository }}
+          ref: ${{ inputs.ref }}
 
       - name: Install target collections and roles
         run: |
@@ -94,6 +97,9 @@ jobs:
       - name: Create instance
         working-directory: ${{ env.TOOLING }}
         run: molecule create
+
+      - name: Snapshot baseline (before playbook)
+        run: docker commit instance molecule-baseline:latest
 
       - name: Converge (run playbook)
         id: converge
@@ -112,24 +118,27 @@ jobs:
         working-directory: ${{ env.TOOLING }}
         run: molecule verify
 
-      - name: Snapshot instance
+      - name: Snapshot deployed system
         if: always() && steps.converge.outcome == 'success'
-        run: docker commit instance molecule-scan:latest
+        run: docker commit instance molecule-deployed:latest
 
-      - name: Trivy scan of deployed system
+      # Only vulnerabilities not already in the base image are reported
+      - name: Trivy scan (deployed vs. baseline)
         id: trivy
         if: always() && steps.converge.outcome == 'success'
         run: |
           mkdir -p reports
-          exit_code=0
-          [ "${{ inputs.fail_on_vulns }}" = "true" ] && exit_code=1
-          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
-            -v "$PWD/reports:/reports" "aquasec/trivy:${TRIVY_VERSION}" image \
-            --scanners vuln --format json --output /reports/trivy.json molecule-scan:latest
-          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
-            -v "$PWD/reports:/reports" "aquasec/trivy:${TRIVY_VERSION}" image \
-            --scanners vuln --severity HIGH,CRITICAL --exit-code "$exit_code" \
-            --format table --output /reports/trivy-high-critical.txt molecule-scan:latest
+          for img in baseline deployed; do
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
+              -v "$PWD/reports:/reports" "aquasec/trivy:${TRIVY_VERSION}" image --quiet \
+              --scanners vuln --format json --output "/reports/trivy-$img.json" "molecule-$img:latest"
+          done
+          fail_on=""
+          [ "${{ inputs.fail_on_vulns }}" = "true" ] && fail_on="HIGH,CRITICAL"
+          unfixed=""
+          [ "${{ inputs.ignore_unfixed }}" = "true" ] && unfixed="--ignore-unfixed"
+          python "$TOOLING/vuln_diff.py" reports/trivy-baseline.json reports/trivy-deployed.json \
+            --output reports/trivy-introduced.json --fail-on "$fail_on" $unfixed > reports/trivy-summary.md
 
       - name: Summary
         if: always()
@@ -144,12 +153,10 @@ jobs:
             echo "| Idempotence | ${{ steps.idempotence.outcome }} |"
             echo "| Verify | ${{ steps.verify.outcome }} |"
             echo "| Trivy | ${{ steps.trivy.outcome }} |"
-            if [ -f reports/trivy.json ]; then
+            if [ -f reports/trivy-summary.md ]; then
               echo
-              echo "### Vulnerabilities by severity"
-              echo "| Severity | Count |"
-              echo "|---|---|"
-              jq -r '[.Results[]?.Vulnerabilities[]?.Severity] | group_by(.) | map("| \(.[0]) | \(length) |") | .[]' reports/trivy.json
+              echo "### Vulnerabilities"
+              cat reports/trivy-summary.md
             fi
           } >> "$GITHUB_STEP_SUMMARY"
           if [ "${{ steps.idempotence.outcome }}" = "failure" ]; then

@@ -1,0 +1,24 @@
+name: Clone target repository
+description: Clone a repo into ./target and check out a branch, tag, SHA or refs/pull/<n>/head
+inputs:
+  repository:
+    description: Git URL
+    required: true
+  ref:
+    description: Ref to check out (empty = default branch)
+    default: ""
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        REPO_URL: ${{ inputs.repository }}
+        REPO_REF: ${{ inputs.ref }}
+      run: |
+        git clone "$REPO_URL" target
+        # Fetch fallback covers commits not on any branch
+        if [ -n "$REPO_REF" ]; then
+          git -C target checkout -q "$REPO_REF" 2>/dev/null \
+            || { git -C target fetch -q origin "$REPO_REF" && git -C target checkout -q FETCH_HEAD; }
+        fi
+        echo "TARGET_SHA=$(git -C target rev-parse HEAD)" >> "$GITHUB_ENV"

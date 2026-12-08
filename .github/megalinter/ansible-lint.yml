@@ -1,0 +1,2 @@
+# Used when the target repo has no ansible-lint config of its own
+profile: production
