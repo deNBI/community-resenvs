@@ -11,6 +11,18 @@ Two independent workflows check a playbook repository given by URL. Each can be 
 
 Both accept `ref` as branch, tag, commit SHA (short or full) or `refs/pull/<n>/head`.
 
+## Metadata check
+
+`metadata-check.yml` runs both checks automatically on pull requests and pushes to `main`
+that add or change a `*/metadata.yaml` (or `.yml`, `.json`). Each changed file gets its own
+MegaLinter and Molecule job; both fail the run on MegaLinter errors or newly introduced vulnerabilities.
+
+| Input | Taken from |
+|---|---|
+| `repository` | `source.repo_url` (must be a Git URL, not a `.tar.gz`/`.zip` archive) |
+| `ref` | `source.repo_sha` (empty = default branch) |
+| `check_url` | `http://localhost:<info.port>/test/` (default port 3838) |
+
 ## MegaLinter check
 
 Runs the [MegaLinter](https://megalinter.io) `security` flavor on the target repository.

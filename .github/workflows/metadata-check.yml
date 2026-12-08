@@ -1,0 +1,73 @@
+name: Metadata check
+
+on:
+  pull_request:
+    paths: ["**/metadata.yaml", "**/metadata.yml", "**/metadata.json"]
+  push:
+    branches: [main]
+    paths: ["**/metadata.yaml", "**/metadata.yml", "**/metadata.json"]
+
+permissions:
+  contents: read
+
+jobs:
+  detect:
+    runs-on: ubuntu-24.04
+    outputs:
+      matrix: ${{ steps.matrix.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - run: pip install pyyaml
+
+      - name: Find changed metadata files
+        id: matrix
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          pattern='(^|/)metadata\.(ya?ml|json)$'
+          # New branch or force push: no usable base, check all metadata files
+          if [ -n "$BASE" ] && git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            files=$(git diff --name-only --diff-filter=AMR "$BASE" HEAD | grep -E "$pattern" || true)
+          else
+            files=$(git ls-files | grep -E "$pattern" || true)
+          fi
+          echo "Changed metadata files:"; echo "${files:-<none>}"
+          matrix=$(python3 .github/metadata-check/changed_metadata.py $files)
+          echo "$matrix" | python3 -m json.tool
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+
+  megalinter:
+    needs: detect
+    if: needs.detect.outputs.matrix != '[]'
+    name: "megalinter: ${{ matrix.target.name }}"
+    strategy:
+      fail-fast: false
+      matrix:
+        target: ${{ fromJSON(needs.detect.outputs.matrix) }}
+    uses: ./.github/workflows/megalinter-check.yml
+    with:
+      repository: ${{ matrix.target.repository }}
+      ref: ${{ matrix.target.ref }}
+      fail_on_errors: true
+
+  molecule:
+    needs: detect
+    if: needs.detect.outputs.matrix != '[]'
+    name: "molecule: ${{ matrix.target.name }}"
+    strategy:
+      fail-fast: false
+      matrix:
+        target: ${{ fromJSON(needs.detect.outputs.matrix) }}
+    uses: ./.github/workflows/molecule-check.yml
+    with:
+      repository: ${{ matrix.target.repository }}
+      ref: ${{ matrix.target.ref }}
+      check_url: ${{ matrix.target.check_url }}
+      fail_on_vulns: true
