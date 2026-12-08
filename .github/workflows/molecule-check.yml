@@ -53,7 +53,7 @@ permissions:
   contents: read
 
 env:
-  TRIVY_VERSION: "0.72.0"
+  TRIVY_IMAGE: aquasec/trivy:0.72.0
 
 jobs:
   molecule:
@@ -135,7 +135,7 @@ jobs:
           mkdir -p reports
           for img in baseline deployed; do
             docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
-              -v "$PWD/reports:/reports" "aquasec/trivy:${TRIVY_VERSION}" image --quiet \
+              -v "$PWD/reports:/reports" "$TRIVY_IMAGE" image --quiet \
               --scanners vuln --format json --output "/reports/trivy-$img.json" "molecule-$img:latest"
           done
           fail=""
