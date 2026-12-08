@@ -5,7 +5,7 @@ info:
   meta_file_version: v1
 
 source:
-  repo_url: https://github.com/SimpleVM/simplevm-services-demo-shiny/archive/refs/tags/test.tar.gz
+  repo_url: https://github.com/SimpleVM/simplevm-services-demo-shiny
   repo_sha: d1398dc2b40606e963066dea8638d14d6de6a0a6
 
 information_for_display:
