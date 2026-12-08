@@ -57,11 +57,19 @@ def choose(prompt, options, default, free_text=False):
 
 
 def check_prerequisites():
-    for tool in ("git", "docker"):
-        if not shutil.which(tool):
-            fail(f"'{tool}' is not installed.")
-    if run(["docker", "info"], capture_output=True).returncode != 0:
-        fail("Docker is not running or your user may not use it (try: sudo usermod -aG docker $USER).")
+    apt = shutil.which("apt-get") is not None
+    if not shutil.which("git"):
+        fail("Git is not installed." + ("\n  sudo apt install git" if apt else ""))
+    if not shutil.which("docker"):
+        fail("Docker is not installed. Install it and run the script again:\n"
+             + ("  sudo apt install docker.io\n  sudo usermod -aG docker $USER   # then log out and in again\n"
+                if apt else "")
+             + "  or see https://docs.docker.com/engine/install/")
+    res = run(["docker", "info"], capture_output=True, text=True)
+    if res.returncode != 0:
+        if "permission denied" in res.stderr.lower():
+            fail("Your user may not use Docker:\n  sudo usermod -aG docker $USER   # then log out and in again")
+        fail("Docker is installed but not running:\n  sudo systemctl start docker")
 
 
 def has_venv_support():
