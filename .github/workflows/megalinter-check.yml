@@ -28,7 +28,7 @@ permissions:
   contents: read
 
 env:
-  MEGALINTER_IMAGE: ghcr.io/oxsecurity/megalinter-security:v10.2.0
+  MEGALINTER_IMAGE: ghcr.io/oxsecurity/megalinter-security:v10.2.0@sha256:5e2a790018a560430fcc36ab367f87a99f8e9f9a1f0af968aa9bb6db944fdf1f
 
 jobs:
   megalinter:
