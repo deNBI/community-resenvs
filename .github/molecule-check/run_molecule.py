@@ -64,6 +64,18 @@ def check_prerequisites():
         fail("Docker is not running or your user may not use it (try: sudo usermod -aG docker $USER).")
 
 
+def has_venv_support():
+    return run([sys.executable, "-c", "import ensurepip, venv"], capture_output=True).returncode == 0
+
+
+def ensure_venv_support():
+    if has_venv_support():
+        return
+    hint = (f"  sudo apt install python3.{sys.version_info.minor}-venv" if shutil.which("apt-get")
+            else f"  install the venv module for {sys.executable}")
+    fail(f"Python venv support is missing. Install it and run the script again:\n{hint}")
+
+
 def ensure_venv(reinstall):
     py = VENV_DIR / "bin" / "python"
     marker = VENV_DIR / ".installed"
@@ -71,10 +83,12 @@ def ensure_venv(reinstall):
         shutil.rmtree(VENV_DIR)
     if marker.exists():
         return py
-    info(f"Creating Python environment in {VENV_DIR} (one-time setup)")
+    ensure_venv_support()
+    shutil.rmtree(VENV_DIR, ignore_errors=True)  # leftovers of an aborted setup
+    info(f"Creating Python environment in {VENV_DIR}")
     VENV_DIR.parent.mkdir(parents=True, exist_ok=True)
     if run([sys.executable, "-m", "venv", str(VENV_DIR)]).returncode != 0:
-        fail("Could not create a virtualenv (on Ubuntu: sudo apt install python3-venv).")
+        fail("Could not create the Python environment.")
     pip = [str(py), "-m", "pip", "install", "-q"]
     if run(pip + ["--upgrade", "pip"]).returncode or run(pip + PACKAGES).returncode:
         fail("Installing Molecule failed.")
@@ -140,7 +154,13 @@ def main():
     ap.add_argument("--check-url", default="http://localhost:3838/test/", help="URL that must answer 200 ('' = skip)")
     ap.add_argument("--severity", default="CRITICAL,HIGH", help="severities to report")
     ap.add_argument("--no-scan", action="store_true", help="skip the vulnerability scan")
-    ap.add_argument("--keep", action="store_true", help="keep the container afterwards (molecule login)")
+    ap.add_argument("--fail-on-vulns", action="store_true", help="exit 1 if the playbook introduces vulnerabilities")
+    ap.add_argument("--keep-container", action="store_true", help="keep the container afterwards (molecule login)")
+    venv_opt = ap.add_mutually_exclusive_group()
+    venv_opt.add_argument("--keep-venv", dest="remove_venv", action="store_false", default=None,
+                          help=f"keep the Python environment in {VENV_DIR} for later runs (default)")
+    venv_opt.add_argument("--remove-venv", dest="remove_venv", action="store_true",
+                          help="delete the Python environment after the run")
     ap.add_argument("--reinstall", action="store_true", help="recreate the Python environment")
     args = ap.parse_args()
 
@@ -158,6 +178,13 @@ def main():
     if os_version is None:
         print("\nUbuntu version:")
         os_version = choose("Ubuntu", OS_VERSIONS, DEFAULT_OS)
+    remove_venv = args.remove_venv
+    if remove_venv is None:
+        remove_venv = (args.repo is None
+                       and ask("\nKeep the Python environment for later runs? (Y/n)", "Y").lower().startswith("n"))
+    if remove_venv and args.keep_container:
+        print("Note: keeping the Python environment, it is needed to remove the kept container.")
+        remove_venv = False
 
     py = ensure_venv(args.reinstall)
     workdir = Path(tempfile.mkdtemp(prefix="resenv-molecule-"))
@@ -208,13 +235,16 @@ def main():
                 else:
                     results["Vulnerabilities"] = False
     finally:
-        if args.keep:
+        if args.keep_container:
             print(f"\nContainer kept. Inspect it with:\n  cd {HERE} && PATH={VENV_DIR / 'bin'}:$PATH molecule login\n"
                   f"Remove it with:\n  cd {HERE} && PATH={VENV_DIR / 'bin'}:$PATH molecule destroy")
         else:
             molecule("destroy")
         run(["docker", "rmi", "-f", "molecule-baseline:latest", "molecule-deployed:latest"], capture_output=True)
         shutil.rmtree(workdir, ignore_errors=True)
+        if remove_venv:
+            info(f"Removing Python environment {VENV_DIR}")
+            shutil.rmtree(VENV_DIR, ignore_errors=True)
 
     print("\n" + "=" * 60)
     print(f"Repository : {repo}")
@@ -222,13 +252,15 @@ def main():
     print(f"Playbook   : {Path(found['TARGET_PLAYBOOK']).relative_to(target)}  (group {found['HOST_GROUP']})")
     print(f"Ubuntu     : {os_version}")
     for step, ok in results.items():
-        note = " (warning only)" if step == "Idempotence" and not ok else ""
+        warn_only = step == "Idempotence" or (step == "Vulnerabilities" and not args.fail_on_vulns)
+        note = " (warning only)" if warn_only and not ok else ""
         status = f"{GREEN}OK{RESET}" if ok else f"{RED}FAILED{RESET}"
         print(f"{step:<16}: {status}{note}")
     print(f"Reports    : {reports}")
     print("=" * 60)
 
-    blocking = [s for s, ok in results.items() if not ok and s != "Idempotence"]
+    warn_only = {"Idempotence"} | (set() if args.fail_on_vulns else {"Vulnerabilities"})
+    blocking = [s for s, ok in results.items() if not ok and s not in warn_only]
     sys.exit(1 if blocking or not results.get("Converge") else 0)
 
 

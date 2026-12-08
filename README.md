@@ -77,15 +77,42 @@ jobs:
 
 ## Run Molecule locally
 
-The scenario lives in `.github/molecule-check/`; run Molecule from there.
+`.github/molecule-check/run_molecule.py` runs the same test as the CI workflow on your machine.
+Requirements: Python 3.10+, Git and Docker (your user must be allowed to use Docker).
 
 ```bash
-cd .github/molecule-check
-pip install molecule "molecule-plugins[docker]" ansible-core docker
-ansible-galaxy collection install community.docker ansible.posix
-git clone <repo-url> /tmp/target
-export TARGET_PLAYBOOK=/tmp/target/playbook.yaml HOST_GROUP=<hosts-of-playbook> \
-       EXTRA_VARS="location_url=test" CHECK_URL=http://localhost:3838/test/
-molecule create && molecule converge && molecule idempotence && molecule verify
-molecule destroy
+python3 .github/molecule-check/run_molecule.py
 ```
+
+The script asks for
+
+1. the repository URL,
+2. the branch (pick from the list or type a tag / commit SHA),
+3. the Ubuntu version of the test container (22.04, 24.04 or 26.04),
+4. whether to keep the Python environment for later runs (default: yes).
+
+If Python venv support is missing, the script stops and shows the package to install
+(e.g. `sudo apt install python3.12-venv`). On first use it creates a Python environment
+with Molecule in `~/.cache/resenv-molecule/venv`. Afterwards it deploys the playbook, checks idempotence and
+`check_url`, scans for vulnerabilities introduced by the playbook and removes the container.
+Reports are written to `./molecule-reports_<owner>_<repo>_<ref>_<sha>/`.
+
+Without questions:
+
+```bash
+python3 .github/molecule-check/run_molecule.py \
+  --repo https://github.com/SimpleVM/simplevm-services-demo-jekyll.git --ref main --os 24.04
+```
+
+| Option | Default | Description |
+|---|---|---|
+| `--repo`, `--ref`, `--os` | asked | Repository, branch/tag/SHA, Ubuntu version |
+| `--playbook` | auto-detect | Playbook path inside the repo |
+| `--extra-vars` | `location_url=test` | Passed to `ansible-playbook -e` |
+| `--check-url` | `http://localhost:3838/test/` | Must answer 200; `''` to skip |
+| `--severity` | `CRITICAL,HIGH` | Severities to report |
+| `--no-scan` | – | Skip the vulnerability scan |
+| `--fail-on-vulns` | – | Exit 1 if the playbook introduces vulnerabilities (otherwise a warning) |
+| `--keep-container` | – | Keep the container for inspection (`molecule login`) |
+| `--keep-venv` / `--remove-venv` | keep | Keep or delete the Python environment after the run |
+| `--reinstall` | – | Recreate the Python environment |
