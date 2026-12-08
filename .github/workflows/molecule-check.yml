@@ -22,8 +22,11 @@ on:
       image:
         description: Base image (systemd and python3 are added)
         default: ubuntu:24.04
+      severity:
+        description: Severities to report (comma-separated)
+        default: CRITICAL,HIGH
       fail_on_vulns:
-        description: Fail if the playbook introduces HIGH/CRITICAL vulnerabilities
+        description: Fail if the playbook introduces vulnerabilities of these severities
         type: boolean
         default: false
       ignore_unfixed:
@@ -41,6 +44,7 @@ on:
       extra_vars: { type: string, default: location_url=test }
       check_url: { type: string, default: "http://localhost:3838/test/" }
       image: { type: string, default: "ubuntu:24.04" }
+      severity: { type: string, default: "CRITICAL,HIGH" }
       fail_on_vulns: { type: boolean, default: false }
       ignore_unfixed: { type: boolean, default: true }
       tooling_ref: { type: string, default: "" }
@@ -61,6 +65,7 @@ jobs:
       EXTRA_VARS: ${{ inputs.extra_vars }}
       CHECK_URL: ${{ inputs.check_url }}
       MOLECULE_IMAGE: ${{ inputs.image }}
+      SEVERITY: ${{ inputs.severity }}
       TOOLING: .github/molecule-check
       PY_COLORS: "1"
       ANSIBLE_FORCE_COLOR: "1"
@@ -133,12 +138,12 @@ jobs:
               -v "$PWD/reports:/reports" "aquasec/trivy:${TRIVY_VERSION}" image --quiet \
               --scanners vuln --format json --output "/reports/trivy-$img.json" "molecule-$img:latest"
           done
-          fail_on=""
-          [ "${{ inputs.fail_on_vulns }}" = "true" ] && fail_on="HIGH,CRITICAL"
+          fail=""
+          [ "${{ inputs.fail_on_vulns }}" = "true" ] && fail="--fail"
           unfixed=""
           [ "${{ inputs.ignore_unfixed }}" = "true" ] && unfixed="--ignore-unfixed"
           python "$TOOLING/vuln_diff.py" reports/trivy-baseline.json reports/trivy-deployed.json \
-            --output reports/trivy-introduced.json --fail-on "$fail_on" $unfixed > reports/trivy-summary.md
+            --output reports/trivy-introduced.json --severity "$SEVERITY" $fail $unfixed > reports/trivy-summary.md
 
       - name: Summary
         if: always()
@@ -166,7 +171,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: molecule-reports
+          name: molecule-reports_${{ env.REPORT_LABEL || 'unknown' }}
           path: reports/
           if-no-files-found: ignore
 

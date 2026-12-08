@@ -22,7 +22,7 @@ If the repository has no ansible-lint config, `.github/megalinter/ansible-lint.y
 | `ref` | default branch | Ref to scan |
 | `fail_on_errors` | `false` | Fail the job if MegaLinter reports errors |
 
-Results appear in the job summary and as the `megalinter-reports` artifact (logs per linter, SARIF).
+Results appear in the job summary and as the artifact `megalinter-reports_<owner>_<repo>_<ref>_<sha>` (logs per linter, SARIF).
 
 ## Molecule check
 
@@ -33,7 +33,7 @@ The workflow `.github/workflows/molecule-check.yml` deploys an Ansible playbook 
 3. **Verify**: optional HTTP check (`check_url`) inside the container.
 4. **Trivy**: scans a snapshot taken before the playbook (baseline) and one after it; only vulnerabilities the playbook introduced are reported.
 
-Results appear in the job summary and as the `molecule-reports` artifact.
+Results appear in the job summary and as the artifact `molecule-reports_<owner>_<repo>_<ref>_<sha>`.
 
 ### Inputs
 
@@ -45,7 +45,8 @@ Results appear in the job summary and as the `molecule-reports` artifact.
 | `extra_vars` | `location_url=test` | Passed to `ansible-playbook -e` |
 | `check_url` | `http://localhost:3838/test/` | Must answer 200; empty to skip |
 | `image` | `ubuntu:24.04` | Base image |
-| `fail_on_vulns` | `false` | Fail if the playbook introduces HIGH/CRITICAL vulnerabilities |
+| `severity` | `CRITICAL,HIGH` | Severities that are reported (and fail the job with `fail_on_vulns`) |
+| `fail_on_vulns` | `false` | Fail if the playbook introduces vulnerabilities of these severities |
 | `ignore_unfixed` | `true` | Do not count vulnerabilities without an available fix |
 
 ### Playbook detection

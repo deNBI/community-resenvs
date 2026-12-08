@@ -21,4 +21,10 @@ runs:
           git -C target checkout -q "$REPO_REF" 2>/dev/null \
             || { git -C target fetch -q origin "$REPO_REF" && git -C target checkout -q FETCH_HEAD; }
         fi
-        echo "TARGET_SHA=$(git -C target rev-parse HEAD)" >> "$GITHUB_ENV"
+        sha=$(git -C target rev-parse HEAD)
+        echo "TARGET_SHA=$sha" >> "$GITHUB_ENV"
+        # Artifact-safe label: <owner>_<repo>_<ref>_<short-sha>
+        repo=$(echo "$REPO_URL" | sed -E 's#\.git$##; s#/+$##' | awk -F'[/:]' '{print $(NF-1)"_"$NF}')
+        ref=${REPO_REF:-$(git -C target rev-parse --abbrev-ref HEAD)}
+        if [[ "$sha" == "$ref"* ]]; then label="${repo}_${sha:0:7}"; else label="${repo}_${ref}_${sha:0:7}"; fi
+        echo "REPORT_LABEL=$(echo "$label" | sed -E 's#[^A-Za-z0-9._-]+#-#g')" >> "$GITHUB_ENV"

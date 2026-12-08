@@ -79,13 +79,13 @@ jobs:
             echo
             if [ -f reports/megalinter-report.md ]; then
               sed '/^## Detailed Issues/,$d; 1d' reports/megalinter-report.md
-              echo "Details: see the \`megalinter-reports\` artifact."
+              echo "Details: see the \`megalinter-reports_${REPORT_LABEL}\` artifact."
             fi
           } >> "$GITHUB_STEP_SUMMARY"
 
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: megalinter-reports
+          name: megalinter-reports_${{ env.REPORT_LABEL || 'unknown' }}
           path: reports/
           if-no-files-found: ignore
