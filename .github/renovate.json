@@ -1,7 +1,9 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": [
-    "config:recommended"
+    "config:recommended",
+    "helpers:pinGitHubActionDigests",
+    "docker:pinDigests"
   ],
   "customManagers": [
     {
@@ -12,21 +14,10 @@
         "/^\\.github/local-checks/.+\\.py$/"
       ],
       "matchStrings": [
-        "(?<depName>ghcr\\.io/oxsecurity/megalinter[\\w-]*|aquasec/trivy):(?<currentValue>v?\\d+\\.\\d+\\.\\d+)"
+        "(?<depName>ghcr\\.io/oxsecurity/megalinter[\\w-]*|aquasec/trivy):(?<currentValue>v?\\d+\\.\\d+\\.\\d+)(?:@(?<currentDigest>sha256:[a-f0-9]{64}))?"
       ],
-      "datasourceTemplate": "docker"
-    },
-    {
-      "customType": "regex",
-      "description": "Trivy version in molecule-check.yml",
-      "managerFilePatterns": [
-        "/^\\.github/workflows/.+\\.ya?ml$/"
-      ],
-      "matchStrings": [
-        "TRIVY_VERSION:\\s*\"(?<currentValue>\\d+\\.\\d+\\.\\d+)\""
-      ],
-      "depNameTemplate": "aquasec/trivy",
-      "datasourceTemplate": "docker"
+      "datasourceTemplate": "docker",
+      "autoReplaceStringTemplate": "{{depName}}:{{newValue}}{{#if newDigest}}@{{newDigest}}{{/if}}"
     }
   ],
   "packageRules": [
