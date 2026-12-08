@@ -82,8 +82,8 @@ jobs:
 
       - name: Install Molecule
         run: |
-          pip install molecule "molecule-plugins[docker]" ansible-core docker
-          ansible-galaxy collection install community.docker ansible.posix
+          pip install -r "$TOOLING/requirements.txt"
+          ansible-galaxy collection install -r "$TOOLING/requirements.yml"
 
       - uses: ./.github/actions/clone-target
         with:

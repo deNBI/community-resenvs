@@ -1,11 +1,10 @@
 name: Metadata check
 
+# No path filter: the required "result" job must report on every PR
 on:
   pull_request:
-    paths: ["**/metadata.yaml", "**/metadata.yml", "**/metadata.json"]
   push:
     branches: [main]
-    paths: ["**/metadata.yaml", "**/metadata.yml", "**/metadata.json"]
 
 permissions:
   contents: read
@@ -24,7 +23,7 @@ jobs:
         with:
           python-version: "3.12"
 
-      - run: pip install pyyaml
+      - run: pip install -r .github/metadata-check/requirements.txt
 
       - name: Find changed metadata files
         id: matrix
@@ -71,3 +70,18 @@ jobs:
       ref: ${{ matrix.target.ref }}
       check_url: ${{ matrix.target.check_url }}
       fail_on_vulns: true
+
+  # Stable name for branch protection; matrix job names are dynamic
+  result:
+    name: Metadata check result
+    needs: [detect, megalinter, molecule]
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "Results: $RESULTS"
+          for r in $RESULTS; do
+            case "$r" in success|skipped) ;; *) exit 1 ;; esac
+          done
