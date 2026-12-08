@@ -15,7 +15,7 @@ from pathlib import Path
 
 from common import ask, check_prerequisites, choose, clone, fail, info, label, remote_branches, run
 
-IMAGE = "ghcr.io/oxsecurity/megalinter-security:v10.2.0"
+IMAGE = "ghcr.io/oxsecurity/megalinter-security:v10.2.0@sha256:5e2a790018a560430fcc36ab367f87a99f8e9f9a1f0af968aa9bb6db944fdf1f"
 ANSIBLE_LINT_DEFAULT = Path(__file__).resolve().parent.parent / "megalinter" / "ansible-lint.yml"
 FINDINGS_SCRIPT = ANSIBLE_LINT_DEFAULT.parent / "sarif_findings.py"
 ANSIBLE_LINT_CONFIGS = [".ansible-lint", ".ansible-lint.yml", ".ansible-lint.yaml",
