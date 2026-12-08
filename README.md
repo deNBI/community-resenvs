@@ -16,6 +16,7 @@ Both accept `ref` as branch, tag, commit SHA (short or full) or `refs/pull/<n>/h
 `metadata-check.yml` runs both checks automatically on pull requests and pushes to `main`
 that add or change a `*/metadata.yaml` (or `.yml`, `.json`). Each changed file gets its own
 MegaLinter and Molecule job; both fail the run on MegaLinter errors or newly introduced vulnerabilities.
+The job `Metadata check result` runs on every PR and sums up all results: make it the required status check for `main`.
 
 | Input | Taken from |
 |---|---|

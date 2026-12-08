@@ -1,0 +1,65 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "config:recommended"
+  ],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "Docker images pinned in workflows and local check scripts",
+      "managerFilePatterns": [
+        "/^\\.github/workflows/.+\\.ya?ml$/",
+        "/^\\.github/local-checks/.+\\.py$/"
+      ],
+      "matchStrings": [
+        "(?<depName>ghcr\\.io/oxsecurity/megalinter[\\w-]*|aquasec/trivy):(?<currentValue>v?\\d+\\.\\d+\\.\\d+)"
+      ],
+      "datasourceTemplate": "docker"
+    },
+    {
+      "customType": "regex",
+      "description": "Trivy version in molecule-check.yml",
+      "managerFilePatterns": [
+        "/^\\.github/workflows/.+\\.ya?ml$/"
+      ],
+      "matchStrings": [
+        "TRIVY_VERSION:\\s*\"(?<currentValue>\\d+\\.\\d+\\.\\d+)\""
+      ],
+      "depNameTemplate": "aquasec/trivy",
+      "datasourceTemplate": "docker"
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "Keep CI and local scripts on the same versions",
+      "matchPackageNames": [
+        "aquasec/trivy"
+      ],
+      "groupName": "trivy"
+    },
+    {
+      "matchPackageNames": [
+        "/^ghcr\\.io/oxsecurity/megalinter/"
+      ],
+      "groupName": "megalinter"
+    },
+    {
+      "matchManagers": [
+        "github-actions"
+      ],
+      "matchUpdateTypes": [
+        "minor",
+        "patch",
+        "digest"
+      ],
+      "groupName": "github-actions"
+    },
+    {
+      "description": "ansible-core 2.22+ needs Python 3.13; local checks run on Ubuntu 24.04 (Python 3.12)",
+      "matchPackageNames": [
+        "ansible-core"
+      ],
+      "allowedVersions": "<2.22"
+    }
+  ]
+}
