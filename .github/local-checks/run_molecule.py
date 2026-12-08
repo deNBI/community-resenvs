@@ -6,70 +6,20 @@ Non-interactive:  python3 run_molecule.py --repo <url> --ref main --os 24.04
 """
 import argparse
 import os
-import re
 import shutil
-import subprocess
 import sys
 import tempfile
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
-GREEN, RED, RESET = "\033[32m", "\033[31m", "\033[0m"
+from common import GREEN, RED, RESET, ask, check_prerequisites, choose, clone, fail, info, label, remote_branches, run
+
+MOLECULE_DIR = Path(__file__).resolve().parent.parent / "molecule-check"
 OS_VERSIONS = ["22.04", "24.04", "26.04"]
 DEFAULT_OS = "24.04"
 TRIVY_IMAGE = "aquasec/trivy:0.72.0"
 PACKAGES = ["molecule", "molecule-plugins[docker]", "ansible-core", "docker"]
 COLLECTIONS = ["community.docker", "ansible.posix"]
 VENV_DIR = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "resenv-molecule" / "venv"
-
-
-def info(msg):
-    print(f"\n\033[1;34m==> {msg}\033[0m", flush=True)
-
-
-def fail(msg):
-    sys.exit(f"\033[1;31mError:\033[0m {msg}")
-
-
-def run(cmd, **kw):
-    return subprocess.run(cmd, **kw)
-
-
-def ask(prompt, default=""):
-    suffix = f" [{default}]" if default else ""
-    try:
-        answer = input(f"{prompt}{suffix}: ").strip()
-    except EOFError:
-        answer = ""
-    return answer or default
-
-
-def choose(prompt, options, default, free_text=False):
-    for i, opt in enumerate(options, 1):
-        print(f"  {i}) {opt}{'  (default)' if opt == default else ''}")
-    while True:
-        answer = ask(prompt, default)
-        if answer.isdigit() and 1 <= int(answer) <= len(options):
-            return options[int(answer) - 1]
-        if answer in options or (free_text and answer):
-            return answer
-        print("  Please enter a number from the list.")
-
-
-def check_prerequisites():
-    apt = shutil.which("apt-get") is not None
-    if not shutil.which("git"):
-        fail("Git is not installed." + ("\n  sudo apt install git" if apt else ""))
-    if not shutil.which("docker"):
-        fail("Docker is not installed. Install it and run the script again:\n"
-             + ("  sudo apt install docker.io\n  sudo usermod -aG docker $USER   # then log out and in again\n"
-                if apt else "")
-             + "  or see https://docs.docker.com/engine/install/")
-    res = run(["docker", "info"], capture_output=True, text=True)
-    if res.returncode != 0:
-        if "permission denied" in res.stderr.lower():
-            fail("Your user may not use Docker:\n  sudo usermod -aG docker $USER   # then log out and in again")
-        fail("Docker is installed but not running:\n  sudo systemctl start docker")
 
 
 def has_venv_support():
@@ -107,33 +57,8 @@ def ensure_venv(reinstall):
     return py
 
 
-def remote_branches(repo):
-    res = run(["git", "ls-remote", "--symref", repo, "HEAD"], capture_output=True, text=True)
-    if res.returncode != 0:
-        fail(f"Cannot reach repository '{repo}':\n{res.stderr.strip()}")
-    m = re.search(r"ref: refs/heads/(\S+)\s+HEAD", res.stdout)
-    default = m.group(1) if m else ""
-    res = run(["git", "ls-remote", "--heads", repo], capture_output=True, text=True)
-    branches = [line.split("refs/heads/", 1)[1] for line in res.stdout.splitlines() if "refs/heads/" in line]
-    return default, sorted(branches, key=lambda b: (b != default, b))
-
-
-def clone(repo, ref, dest):
-    info(f"Cloning {repo} ({ref or 'default branch'})")
-    if run(["git", "clone", "-q", repo, str(dest)]).returncode:
-        fail("git clone failed.")
-    if ref:
-        ok = run(["git", "-C", str(dest), "checkout", "-q", ref], capture_output=True).returncode == 0
-        if not ok:
-            ok = (run(["git", "-C", str(dest), "fetch", "-q", "origin", ref]).returncode == 0
-                  and run(["git", "-C", str(dest), "checkout", "-q", "FETCH_HEAD"]).returncode == 0)
-        if not ok:
-            fail(f"Ref '{ref}' not found.")
-    return run(["git", "-C", str(dest), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
-
-
 def detect(py, target, playbook):
-    res = run([str(py), str(HERE / "detect_playbook.py"), str(target), playbook], capture_output=True, text=True)
+    res = run([str(py), str(MOLECULE_DIR / "detect_playbook.py"), str(target), playbook], capture_output=True, text=True)
     sys.stderr.write(res.stderr)
     if res.returncode != 0:
         fail("Could not determine the playbook (use --playbook).")
@@ -144,12 +69,6 @@ def trivy_scan(image, out):
     return run(["docker", "run", "--rm", "-v", "/var/run/docker.sock:/var/run/docker.sock",
                 "-v", f"{out.parent}:/reports", TRIVY_IMAGE, "image", "--quiet", "--scanners", "vuln",
                 "--format", "json", "--output", f"/reports/{out.name}", image]).returncode == 0
-
-
-def label(repo, ref, sha):
-    name = "_".join(re.sub(r"\.git$", "", repo.rstrip("/")).replace(":", "/").split("/")[-2:])
-    raw = f"{name}_{sha[:7]}" if sha.startswith(ref or "\0") else f"{name}_{ref or 'default'}_{sha[:7]}"
-    return re.sub(r"[^A-Za-z0-9._-]+", "-", raw)
 
 
 def main():
@@ -221,7 +140,7 @@ def main():
 
     def molecule(step):
         info(f"molecule {step}")
-        return run(["molecule", step], cwd=HERE, env=env).returncode == 0
+        return run(["molecule", step], cwd=MOLECULE_DIR, env=env).returncode == 0
 
     results = {}
     try:
@@ -239,7 +158,7 @@ def main():
                 ok = all(trivy_scan(f"molecule-{n}:latest", reports / f"trivy-{n}.json")
                          for n in ("baseline", "deployed"))
                 if ok:
-                    diff = run([sys.executable, str(HERE / "vuln_diff.py"),
+                    diff = run([sys.executable, str(MOLECULE_DIR / "vuln_diff.py"),
                                 str(reports / "trivy-baseline.json"), str(reports / "trivy-deployed.json"),
                                 "--output", str(reports / "trivy-introduced.json"),
                                 "--severity", args.severity, "--ignore-unfixed", "--fail"],
@@ -251,8 +170,8 @@ def main():
                     results["Vulnerabilities"] = False
     finally:
         if args.keep_container:
-            print(f"\nContainer kept. Inspect it with:\n  cd {HERE} && PATH={VENV_DIR / 'bin'}:$PATH molecule login\n"
-                  f"Remove it with:\n  cd {HERE} && PATH={VENV_DIR / 'bin'}:$PATH molecule destroy")
+            print(f"\nContainer kept. Inspect it with:\n  cd {MOLECULE_DIR} && PATH={VENV_DIR / 'bin'}:$PATH molecule login\n"
+                  f"Remove it with:\n  cd {MOLECULE_DIR} && PATH={VENV_DIR / 'bin'}:$PATH molecule destroy")
         else:
             molecule("destroy")
         run(["docker", "rmi", "-f", "molecule-baseline:latest", "molecule-deployed:latest"], capture_output=True)

@@ -1,0 +1,4 @@
+# Reports of the local check scripts
+molecule-reports_*/
+megalinter-reports_*/
+__pycache__/

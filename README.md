@@ -75,13 +75,35 @@ jobs:
       ref: ${{ github.sha }}
 ```
 
-## Run Molecule locally
+## Local checks
 
-`.github/molecule-check/run_molecule.py` runs the same test as the CI workflow on your machine.
+The scripts in `.github/local-checks/` run the same checks as the CI workflows on your machine.
 Requirements: Python 3.10+, Git and Docker (your user must be allowed to use Docker).
+Reports are written to the current directory (`megalinter-reports_*/`, `molecule-reports_*/`).
+
+### Run MegaLinter locally
 
 ```bash
-python3 .github/molecule-check/run_molecule.py
+python3 .github/local-checks/run_megalinter.py
+```
+
+The script asks for a repository URL or a local directory (default: current directory) and, for a URL, the branch.
+A local directory is copied first, so uncommitted changes are scanned and nothing in it is modified.
+No Python environment is needed; the first run downloads the MegaLinter image (several GB).
+
+Without questions:
+
+```bash
+python3 .github/local-checks/run_megalinter.py --path ../my-playbook-repo
+python3 .github/local-checks/run_megalinter.py --repo https://github.com/SimpleVM/simplevm-services-demo-shiny.git --ref main
+```
+
+The exit code is 1 if MegaLinter reports errors.
+
+### Run Molecule locally
+
+```bash
+python3 .github/local-checks/run_molecule.py
 ```
 
 The script asks for
@@ -101,7 +123,7 @@ Reports are written to `./molecule-reports_<owner>_<repo>_<ref>_<sha>/`.
 Without questions:
 
 ```bash
-python3 .github/molecule-check/run_molecule.py \
+python3 .github/local-checks/run_molecule.py \
   --repo https://github.com/SimpleVM/simplevm-services-demo-jekyll.git --ref main --os 24.04
 ```
 
