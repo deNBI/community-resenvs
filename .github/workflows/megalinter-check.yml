@@ -79,6 +79,8 @@ jobs:
             echo
             if [ -f reports/megalinter-report.md ]; then
               sed '/^## Detailed Issues/,$d; 1d' reports/megalinter-report.md
+              python3 .github/megalinter/sarif_findings.py reports/megalinter-report.sarif
+              echo
               echo "Details: see the \`megalinter-reports_${REPORT_LABEL}\` artifact."
             fi
           } >> "$GITHUB_STEP_SUMMARY"
