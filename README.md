@@ -36,6 +36,7 @@ If the repository has no ansible-lint config, `.github/megalinter/ansible-lint.y
 | `fail_on_errors` | `false` | Fail the job if MegaLinter reports errors |
 
 Results appear in the job summary and as the artifact `megalinter-reports_<owner>_<repo>_<ref>_<sha>` (logs per linter, SARIF).
+The summary lists every finding with rule, `file:line` and a link to the rule documentation.
 
 ## Molecule check
 
