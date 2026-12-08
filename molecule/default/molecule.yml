@@ -1,0 +1,21 @@
+driver:
+  name: docker
+platforms:
+  - name: instance
+    image: ${MOLECULE_IMAGE:-ubuntu:24.04}
+    pre_build_image: false
+    dockerfile: Dockerfile.j2
+    command: /lib/systemd/systemd
+    privileged: true
+    cgroupns_mode: host
+    volumes:
+      - /sys/fs/cgroup:/sys/fs/cgroup:rw
+    groups:
+      - ${HOST_GROUP:-all}
+provisioner:
+  name: ansible
+  options:
+    extra-vars: ${EXTRA_VARS:-molecule_run=true}
+  playbooks:
+    converge: ${TARGET_PLAYBOOK}
+    verify: verify.yml

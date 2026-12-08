@@ -1,0 +1,161 @@
+name: Molecule check
+
+on:
+  workflow_dispatch:
+    inputs:
+      repository:
+        description: Git URL of the repo containing the playbook
+        required: true
+      ref:
+        description: Branch, tag or commit (empty = default branch)
+        default: ""
+      playbook:
+        description: Playbook path inside the repo (empty = auto-detect)
+        default: ""
+      extra_vars:
+        description: Extra vars passed to ansible-playbook
+        default: location_url=test
+      check_url:
+        description: URL that must answer 200 inside the container (empty = skip)
+        default: http://localhost:3838/test/
+      image:
+        description: Base image (systemd and python3 are added)
+        default: ubuntu:24.04
+      fail_on_vulns:
+        description: Fail if trivy finds HIGH/CRITICAL vulnerabilities
+        type: boolean
+        default: false
+      tooling_ref:
+        description: Ref of community-resenvs with the scenario (empty = this run's commit)
+        default: ""
+  workflow_call:
+    inputs:
+      repository: { type: string, required: true }
+      ref: { type: string, default: "" }
+      playbook: { type: string, default: "" }
+      extra_vars: { type: string, default: location_url=test }
+      check_url: { type: string, default: "http://localhost:3838/test/" }
+      image: { type: string, default: "ubuntu:24.04" }
+      fail_on_vulns: { type: boolean, default: false }
+      tooling_ref: { type: string, default: "" }
+
+permissions:
+  contents: read
+
+env:
+  TRIVY_VERSION: "0.72.0"
+
+jobs:
+  molecule:
+    runs-on: ubuntu-24.04
+    env:
+      REPO_URL: ${{ inputs.repository }}
+      REPO_REF: ${{ inputs.ref }}
+      PLAYBOOK: ${{ inputs.playbook }}
+      EXTRA_VARS: ${{ inputs.extra_vars }}
+      CHECK_URL: ${{ inputs.check_url }}
+      MOLECULE_IMAGE: ${{ inputs.image }}
+      PY_COLORS: "1"
+      ANSIBLE_FORCE_COLOR: "1"
+    steps:
+      # Explicit repo so it also works via workflow_call from other repos
+      - uses: actions/checkout@v4
+        with:
+          repository: deNBI/community-resenvs
+          ref: ${{ inputs.tooling_ref || (github.repository == 'deNBI/community-resenvs' && github.sha) || 'main' }}
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Molecule
+        run: |
+          pip install molecule "molecule-plugins[docker]" ansible-core docker
+          ansible-galaxy collection install community.docker ansible.posix
+
+      - name: Clone target repository
+        run: |
+          git clone "$REPO_URL" target
+          if [ -n "$REPO_REF" ]; then git -C target checkout "$REPO_REF"; fi
+          echo "TARGET_SHA=$(git -C target rev-parse HEAD)" >> "$GITHUB_ENV"
+
+      - name: Install target collections and roles
+        run: |
+          for f in target/requirements.yml target/requirements.yaml target/collections/requirements.yml; do
+            if [ -f "$f" ]; then ansible-galaxy install -r "$f"; fi
+          done
+
+      - name: Detect playbook and host group
+        run: python scripts/detect_playbook.py target "$PLAYBOOK" >> "$GITHUB_ENV"
+
+      - name: Create instance
+        run: molecule create
+
+      - name: Converge (run playbook)
+        id: converge
+        run: molecule converge
+
+      # Reported, but does not block the security scan
+      - name: Idempotence
+        id: idempotence
+        continue-on-error: true
+        run: molecule idempotence
+
+      - name: Verify
+        id: verify
+        run: molecule verify
+
+      - name: Snapshot instance
+        if: always() && steps.converge.outcome == 'success'
+        run: docker commit instance molecule-scan:latest
+
+      - name: Trivy scan of deployed system
+        id: trivy
+        if: always() && steps.converge.outcome == 'success'
+        run: |
+          mkdir -p reports
+          exit_code=0
+          [ "${{ inputs.fail_on_vulns }}" = "true" ] && exit_code=1
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
+            -v "$PWD/reports:/reports" "aquasec/trivy:${TRIVY_VERSION}" image \
+            --scanners vuln --format json --output /reports/trivy.json molecule-scan:latest
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
+            -v "$PWD/reports:/reports" "aquasec/trivy:${TRIVY_VERSION}" image \
+            --scanners vuln --severity HIGH,CRITICAL --exit-code "$exit_code" \
+            --format table --output /reports/trivy-high-critical.txt molecule-scan:latest
+
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo "## Molecule check: \`$REPO_URL\`"
+            echo "Commit \`${TARGET_SHA:-?}\` · playbook \`${TARGET_PLAYBOOK#$GITHUB_WORKSPACE/target/}\` · group \`${HOST_GROUP:-?}\`"
+            echo
+            echo "| Step | Result |"
+            echo "|---|---|"
+            echo "| Converge | ${{ steps.converge.outcome }} |"
+            echo "| Idempotence | ${{ steps.idempotence.outcome }} |"
+            echo "| Verify | ${{ steps.verify.outcome }} |"
+            echo "| Trivy | ${{ steps.trivy.outcome }} |"
+            if [ -f reports/trivy.json ]; then
+              echo
+              echo "### Vulnerabilities by severity"
+              echo "| Severity | Count |"
+              echo "|---|---|"
+              jq -r '[.Results[]?.Vulnerabilities[]?.Severity] | group_by(.) | map("| \(.[0]) | \(length) |") | .[]' reports/trivy.json
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "${{ steps.idempotence.outcome }}" = "failure" ]; then
+            echo "::warning::Playbook is not idempotent"
+          fi
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: molecule-reports
+          path: reports/
+          if-no-files-found: ignore
+
+      - name: Destroy instance
+        if: always()
+        run: molecule destroy

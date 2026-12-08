@@ -1,0 +1,9 @@
+- name: Verify
+  hosts: all
+  become: true
+  tasks:
+    - name: App responds
+      ansible.builtin.uri:
+        url: "{{ lookup('env', 'CHECK_URL') }}"
+        status_code: 200
+      when: lookup('env', 'CHECK_URL') | length > 0

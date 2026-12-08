@@ -1,0 +1,7 @@
+# Plain Ubuntu plus only what Ansible and systemd need; everything else must come from the playbook
+FROM {{ item.image }}
+ENV DEBIAN_FRONTEND=noninteractive
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends python3 python3-apt systemd systemd-sysv sudo \
+    && rm -rf /var/lib/apt/lists/*
+CMD ["/lib/systemd/systemd"]
