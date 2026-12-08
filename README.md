@@ -89,7 +89,8 @@ The script asks for
 1. the repository URL,
 2. the branch (pick from the list or type a tag / commit SHA),
 3. the Ubuntu version of the test container (22.04, 24.04 or 26.04),
-4. whether to keep the Python environment for later runs (default: yes).
+4. whether to run the vulnerability scan (default: yes),
+5. whether to keep the Python environment for later runs (default: yes).
 
 If Python venv support is missing, the script stops and shows the package to install
 (e.g. `sudo apt install python3.12-venv`). On first use it creates a Python environment
@@ -111,7 +112,7 @@ python3 .github/molecule-check/run_molecule.py \
 | `--extra-vars` | `location_url=test` | Passed to `ansible-playbook -e` |
 | `--check-url` | `http://localhost:3838/test/` | Must answer 200; `''` to skip |
 | `--severity` | `CRITICAL,HIGH` | Severities to report |
-| `--no-scan` | – | Skip the vulnerability scan |
+| `--scan` / `--no-scan` | scan | Run or skip the vulnerability scan |
 | `--fail-on-vulns` | – | Exit 1 if the playbook introduces vulnerabilities (otherwise a warning) |
 | `--keep-container` | – | Keep the container for inspection (`molecule login`) |
 | `--keep-venv` / `--remove-venv` | keep | Keep or delete the Python environment after the run |

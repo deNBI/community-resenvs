@@ -161,7 +161,10 @@ def main():
     ap.add_argument("--extra-vars", default="location_url=test", help="passed to ansible-playbook -e")
     ap.add_argument("--check-url", default="http://localhost:3838/test/", help="URL that must answer 200 ('' = skip)")
     ap.add_argument("--severity", default="CRITICAL,HIGH", help="severities to report")
-    ap.add_argument("--no-scan", action="store_true", help="skip the vulnerability scan")
+    scan_opt = ap.add_mutually_exclusive_group()
+    scan_opt.add_argument("--scan", dest="scan", action="store_true", default=None,
+                          help="run the trivy vulnerability scan (default)")
+    scan_opt.add_argument("--no-scan", dest="scan", action="store_false", help="skip the vulnerability scan")
     ap.add_argument("--fail-on-vulns", action="store_true", help="exit 1 if the playbook introduces vulnerabilities")
     ap.add_argument("--keep-container", action="store_true", help="keep the container afterwards (molecule login)")
     venv_opt = ap.add_mutually_exclusive_group()
@@ -186,6 +189,9 @@ def main():
     if os_version is None:
         print("\nUbuntu version:")
         os_version = choose("Ubuntu", OS_VERSIONS, DEFAULT_OS)
+    scan = args.scan
+    if scan is None:
+        scan = args.repo is not None or not ask("\nRun vulnerability scan (trivy)? (Y/n)", "Y").lower().startswith("n")
     remove_venv = args.remove_venv
     if remove_venv is None:
         remove_venv = (args.repo is None
@@ -221,12 +227,13 @@ def main():
     try:
         if not molecule("create"):
             fail("Creating the test container failed.")
-        run(["docker", "commit", "instance", "molecule-baseline:latest"], capture_output=True)
+        if scan:
+            run(["docker", "commit", "instance", "molecule-baseline:latest"], capture_output=True)
         results["Converge"] = molecule("converge")
         if results["Converge"]:
             results["Idempotence"] = molecule("idempotence")
             results["Verify"] = molecule("verify")
-            if not args.no_scan:
+            if scan:
                 info("Vulnerability scan (deployed vs. base image)")
                 run(["docker", "commit", "instance", "molecule-deployed:latest"], capture_output=True)
                 ok = all(trivy_scan(f"molecule-{n}:latest", reports / f"trivy-{n}.json")
