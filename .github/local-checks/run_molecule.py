@@ -17,8 +17,7 @@ MOLECULE_DIR = Path(__file__).resolve().parent.parent / "molecule-check"
 OS_VERSIONS = ["22.04", "24.04", "26.04"]
 DEFAULT_OS = "24.04"
 TRIVY_IMAGE = "aquasec/trivy:0.72.0"
-PACKAGES = ["molecule", "molecule-plugins[docker]", "ansible-core", "docker"]
-COLLECTIONS = ["community.docker", "ansible.posix"]
+REQUIREMENTS = [MOLECULE_DIR / "requirements.txt", MOLECULE_DIR / "requirements.yml"]
 VENV_DIR = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "resenv-molecule" / "venv"
 
 
@@ -37,9 +36,11 @@ def ensure_venv_support():
 def ensure_venv(reinstall):
     py = VENV_DIR / "bin" / "python"
     marker = VENV_DIR / ".installed"
+    # Reinstall when the pinned versions change
+    pins = "".join(f.read_text() for f in REQUIREMENTS)
     if reinstall and VENV_DIR.exists():
         shutil.rmtree(VENV_DIR)
-    if marker.exists():
+    if marker.exists() and marker.read_text() == pins:
         return py
     ensure_venv_support()
     shutil.rmtree(VENV_DIR, ignore_errors=True)  # leftovers of an aborted setup
@@ -48,12 +49,13 @@ def ensure_venv(reinstall):
     if run([sys.executable, "-m", "venv", str(VENV_DIR)]).returncode != 0:
         fail("Could not create the Python environment.")
     pip = [str(py), "-m", "pip", "install", "-q"]
-    if run(pip + ["--upgrade", "pip"]).returncode or run(pip + PACKAGES).returncode:
+    if run(pip + ["--upgrade", "pip"]).returncode or run(pip + ["-r", str(REQUIREMENTS[0])]).returncode:
         fail("Installing Molecule failed.")
     galaxy = VENV_DIR / "bin" / "ansible-galaxy"
-    if run([str(galaxy), "collection", "install", "-p", str(VENV_DIR / "collections"), *COLLECTIONS]).returncode:
+    if run([str(galaxy), "collection", "install", "-p", str(VENV_DIR / "collections"),
+             "-r", str(REQUIREMENTS[1])]).returncode:
         fail("Installing Ansible collections failed.")
-    marker.touch()
+    marker.write_text(pins)
     return py
 
 
