@@ -55,6 +55,7 @@ jobs:
       EXTRA_VARS: ${{ inputs.extra_vars }}
       CHECK_URL: ${{ inputs.check_url }}
       MOLECULE_IMAGE: ${{ inputs.image }}
+      TOOLING: .github/molecule-check
       PY_COLORS: "1"
       ANSIBLE_FORCE_COLOR: "1"
     steps:
@@ -86,23 +87,27 @@ jobs:
           done
 
       - name: Detect playbook and host group
-        run: python scripts/detect_playbook.py target "$PLAYBOOK" >> "$GITHUB_ENV"
+        run: python "$TOOLING/detect_playbook.py" target "$PLAYBOOK" >> "$GITHUB_ENV"
 
       - name: Create instance
+        working-directory: ${{ env.TOOLING }}
         run: molecule create
 
       - name: Converge (run playbook)
         id: converge
+        working-directory: ${{ env.TOOLING }}
         run: molecule converge
 
       # Reported, but does not block the security scan
       - name: Idempotence
         id: idempotence
         continue-on-error: true
+        working-directory: ${{ env.TOOLING }}
         run: molecule idempotence
 
       - name: Verify
         id: verify
+        working-directory: ${{ env.TOOLING }}
         run: molecule verify
 
       - name: Snapshot instance
@@ -158,4 +163,5 @@ jobs:
 
       - name: Destroy instance
         if: always()
+        working-directory: ${{ env.TOOLING }}
         run: molecule destroy

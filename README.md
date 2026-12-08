@@ -27,7 +27,7 @@ Actions → *Molecule check* → *Run workflow*:
 
 ### Playbook detection
 
-If `playbook` is empty, `scripts/detect_playbook.py` picks the first existing file of
+If `playbook` is empty, `.github/molecule-check/detect_playbook.py` picks the first existing file of
 `playbook.yaml`, `playbook.yml`, `site.yaml`, `site.yml`, `main.yaml`, `main.yml`, `deploy.yaml`, `deploy.yml`.
 Otherwise it uses the only YAML file in the repo root or `playbooks/` that looks like a playbook;
 if there are several or none, the job fails and asks for the input.
@@ -48,11 +48,14 @@ jobs:
 
 ### Run locally
 
+The scenario lives in `.github/molecule-check/`; run Molecule from there.
+
 ```bash
+cd .github/molecule-check
 pip install molecule "molecule-plugins[docker]" ansible-core docker
 ansible-galaxy collection install community.docker ansible.posix
-git clone <repo-url> target
-export TARGET_PLAYBOOK=$PWD/target/playbook.yaml HOST_GROUP=<hosts-of-playbook> \
+git clone <repo-url> /tmp/target
+export TARGET_PLAYBOOK=/tmp/target/playbook.yaml HOST_GROUP=<hosts-of-playbook> \
        EXTRA_VARS="location_url=test" CHECK_URL=http://localhost:3838/test/
 molecule create && molecule converge && molecule idempotence && molecule verify
 molecule destroy
