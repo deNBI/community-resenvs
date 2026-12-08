@@ -17,6 +17,7 @@ from common import ask, check_prerequisites, choose, clone, fail, info, label, r
 
 IMAGE = "ghcr.io/oxsecurity/megalinter-security:v10.2.0"
 ANSIBLE_LINT_DEFAULT = Path(__file__).resolve().parent.parent / "megalinter" / "ansible-lint.yml"
+FINDINGS_SCRIPT = ANSIBLE_LINT_DEFAULT.parent / "sarif_findings.py"
 ANSIBLE_LINT_CONFIGS = [".ansible-lint", ".ansible-lint.yml", ".ansible-lint.yaml",
                         ".config/ansible-lint.yml", ".config/ansible-lint.yaml"]
 
@@ -104,6 +105,8 @@ def main():
 
     print()
     print(summary_table(log) or f"No summary found, see {log}")
+    print()
+    run([sys.executable, str(FINDINGS_SCRIPT), str(reports / "megalinter-report.sarif"), "--text"])
     print("\n" + "=" * 60)
     print(f"Source  : {repo or Path(path).expanduser().resolve()}")
     if repo:
