@@ -6,7 +6,7 @@ info:
 
 source:
   repo_url: https://github.com/SimpleVM/simplevm-services-demo-shiny
-  repo_sha: 4a63c910a9c41c272d8fbcb51ff1168d78544852
+  repo_sha: afa5832912fd705a8f8db01fd7f67f2fc815c9af
 
 information_for_display:
   title: Shiny - SimpleVM Demo
