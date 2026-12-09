@@ -1,0 +1,19 @@
+---
+info:
+  template_name: simplevm_jekyll
+  port: 3838
+  meta_file_version: v1
+
+source:
+  repo_url: https://github.com/SimpleVM/simplevm-services-demo-jekyll
+  repo_sha: ffbf737131b73ce861fca3a2cc0597feca1640f1
+
+information_for_display:
+  title: Jekyll - SimpleVM Demo
+  description: Dummy Jekyll application to demonstrate the features of SimpleVM. See wiki for more info.
+  logo_url: https://raw.githubusercontent.com/jekyll/brand/refs/heads/master/jekyll-logo-dark-solid.png
+  info_url: https://github.com/SimpleVM/simplevm-services-demo-jekyll
+  disclaimer: Jekyll is a trademark of the Jekyll open-source project. This project is independent and not affiliated with or endorsed by Jekyll.
+  license:
+  license_file:
+  version: v2026.12.09
