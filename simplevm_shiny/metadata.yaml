@@ -1,12 +1,12 @@
 ---
 info:
   template_name: simplevm_shiny
-  port: 8787
+  port: 3838
   meta_file_version: v1
 
 source:
   repo_url: https://github.com/SimpleVM/simplevm-services-demo-shiny
-  repo_sha: 3fa52ec307843d0328ac9dc2aac5c90f3aafad13
+  repo_sha: 4a63c910a9c41c272d8fbcb51ff1168d78544852
 
 information_for_display:
   title: Shiny - SimpleVM Demo
