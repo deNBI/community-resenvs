@@ -71,7 +71,7 @@ jobs:
       ANSIBLE_FORCE_COLOR: "1"
     steps:
       # Explicit repo so it also works via workflow_call from other repos
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           repository: deNBI/community-resenvs
           ref: ${{ inputs.tooling_ref || (github.repository == 'deNBI/community-resenvs' && github.sha) || 'main' }}
