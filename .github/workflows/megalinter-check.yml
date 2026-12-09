@@ -28,7 +28,7 @@ permissions:
   contents: read
 
 env:
-  MEGALINTER_IMAGE: ghcr.io/oxsecurity/megalinter-security:v10.2.0
+  MEGALINTER_IMAGE: ghcr.io/oxsecurity/megalinter-security:v10.2.0@sha256:5e2a790018a560430fcc36ab367f87a99f8e9f9a1f0af968aa9bb6db944fdf1f
 
 jobs:
   megalinter:
@@ -38,7 +38,7 @@ jobs:
       REPO_URL: ${{ inputs.repository }}
     steps:
       # Explicit repo so it also works via workflow_call from other repos
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           repository: deNBI/community-resenvs
           ref: ${{ inputs.tooling_ref || (github.repository == 'deNBI/community-resenvs' && github.sha) || 'main' }}
@@ -85,7 +85,7 @@ jobs:
             fi
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: always()
         with:
           name: megalinter-reports_${{ env.REPORT_LABEL || 'unknown' }}

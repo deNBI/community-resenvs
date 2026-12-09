@@ -53,7 +53,7 @@ permissions:
   contents: read
 
 env:
-  TRIVY_VERSION: "0.77.0"
+  TRIVY_IMAGE: aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
 
 jobs:
   molecule:
@@ -71,12 +71,12 @@ jobs:
       ANSIBLE_FORCE_COLOR: "1"
     steps:
       # Explicit repo so it also works via workflow_call from other repos
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           repository: deNBI/community-resenvs
           ref: ${{ inputs.tooling_ref || (github.repository == 'deNBI/community-resenvs' && github.sha) || 'main' }}
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: "3.12"
 
@@ -135,7 +135,7 @@ jobs:
           mkdir -p reports
           for img in baseline deployed; do
             docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
-              -v "$PWD/reports:/reports" "aquasec/trivy:${TRIVY_VERSION}" image --quiet \
+              -v "$PWD/reports:/reports" "$TRIVY_IMAGE" image --quiet \
               --scanners vuln --format json --output "/reports/trivy-$img.json" "molecule-$img:latest"
           done
           fail=""
@@ -168,7 +168,7 @@ jobs:
             echo "::warning::Playbook is not idempotent"
           fi
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: always()
         with:
           name: molecule-reports_${{ env.REPORT_LABEL || 'unknown' }}

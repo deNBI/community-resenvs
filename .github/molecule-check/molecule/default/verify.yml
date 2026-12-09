@@ -6,4 +6,9 @@
       ansible.builtin.uri:
         url: "{{ lookup('env', 'CHECK_URL') }}"
         status_code: 200
+      register: app_check
+      # Give the service time to start
+      until: app_check.status == 200
+      retries: 10
+      delay: 3
       when: lookup('env', 'CHECK_URL') | length > 0
