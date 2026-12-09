@@ -76,7 +76,7 @@ jobs:
           repository: deNBI/community-resenvs
           ref: ${{ inputs.tooling_ref || (github.repository == 'deNBI/community-resenvs' && github.sha) || 'main' }}
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
         with:
           python-version: "3.12"
 
