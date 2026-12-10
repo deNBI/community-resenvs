@@ -6,7 +6,7 @@ info:
 
 source:
   repo_url: https://github.com/SimpleVM/simplevm-services-demo-jekyll
-  repo_sha: a13cb4082a1a26a8d73078c9ce35830c7de045da
+  repo_sha: fe45f6fccee8ed3f8333833501042eff943c324d
 
 information_for_display:
   title: Jekyll - SimpleVM Demo
