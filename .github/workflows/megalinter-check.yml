@@ -33,7 +33,7 @@ env:
 jobs:
   megalinter:
     name: "megalinter: ${{ inputs.repository }}${{ inputs.ref && format(' @ {0}', inputs.ref) || '' }}"
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     env:
       REPO_URL: ${{ inputs.repository }}
     steps:
