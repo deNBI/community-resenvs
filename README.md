@@ -2,7 +2,7 @@
 
 This is a collection of community-maintained definitions of **research environments**, ready-to-deploy software environment e.g. packages, applications etc. for use across different platforms and infrastructures, including SimpleVM.
 
-In each directory you will find the definition of the research environments in the ´meta.yaml´, where the repository of the software and its version is specified.
+In each directory you will find the definition of the research environments in the `meta.yaml`, where the repository of the software and its version is specified.
 
 ## How to contribute your software as a research environment
 
