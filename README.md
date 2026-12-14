@@ -1,4 +1,126 @@
-# community-resenvs
+# Community Research Environments
+
+This is a collection of community-maintained definitions of **research environments**, ready-to-deploy software environment e.g. packages, applications etc. for use across different platforms and infrastructures, including SimpleVM.
+
+In each directory you will find the definition of the research environments in the `meta.yaml`, where the repository of the software and its version is specified.
+
+## How to contribute your software as a research environment
+
+- [Contribution](#contribution): Preparation, requirements and local testing.
+- [Review](#review): Pull request, validation and integration.
+- [Maintenance](#maintenance): Responsibilities and updates.
+
+### Contribution
+
+#### Getting started
+
+Fork this repository and create or update a Research Environment Definition.
+
+Use the [example definition](simplevm_shiny/metadata.yaml) as a reference.
+
+#### Requirements
+
+Each Research Environment Definition requires:
+
+- A complete `metadata.yaml`
+- Installation files, if needed
+- Basic functional tests
+- At least one maintainer
+
+Application source code remains in the referenced repository.
+
+#### Metadata
+
+The `metadata.yaml` defines the configuration, source and display information of a Research Environment.
+
+##### `info`
+
+| Field | Description |
+|---|---|
+| `template_name` | Unique environment identifier. |
+| `port` | Port used by the web service. |
+| `meta_file_version` | Metadata format version. |
+
+##### `source`
+
+| Field | Description |
+|---|---|
+| `repo_url` | URL of the source Git repository. |
+| `repo_sha` | Commit SHA identifying the source revision. |
+
+Pin the source to a specific commit to ensure traceability and reproducibility.
+
+##### `information_for_display`
+
+| Field | Description |
+|---|---|
+| `title` | Display name. |
+| `description` | Brief description of the environment. |
+| `version` | Environment version. |
+| `license` | Applicable software license. |
+| `license_file` | Reference to the license file. |
+| `logo_url` | URL of the software logo. |
+| `info_url` | Project website or documentation. |
+| `disclaimer` | Additional legal notices, if applicable. |
+
+Ensure that the software license permits the intended use and distribution.
+
+#### Local testing
+
+Use the provided testing environment to verify the build and functionality before submitting a contribution.
+
+See the [local testing instructions](README.md#local-checks).
+
+### Review
+
+#### Pull request
+
+Submit a pull request against `main`. Describe the contribution, provide test results and identify the maintainer.
+
+#### Automated checks
+
+Each new or updated definition undergoes automated checks:
+
+- Linting and validation
+- Build and functional testing
+- Security scanning
+
+Resolve failing checks before approval.
+
+#### Independent review
+
+The core team reviews contributions based on:
+
+- License and provenance
+- Build and functionality
+- Basic functional tests
+- Security findings
+
+#### Integration
+
+Approved definitions are merged into the repository and made available to consuming platforms.
+
+### Maintenance
+
+#### Maintainer responsibilities
+
+Maintainers are responsible for the functionality, security and compatibility of their Research Environment Definitions.
+
+#### Updates
+
+Maintenance may be triggered by:
+
+- **Security:** CVEs and patches
+- **Software updates:** New upstream releases
+- **Compatibility:** Dependency or infrastructure changes
+
+Updates follow the same contribution and review process.
+
+_If you have any questions feel free to contact the repository owners._
+
+---
+
+Further details of this repository
 
 ## Checks for playbook repositories
 
