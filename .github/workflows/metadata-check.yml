@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   detect:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     outputs:
       matrix: ${{ steps.matrix.outputs.matrix }}
     steps:
@@ -76,7 +76,7 @@ jobs:
     name: Metadata check result
     needs: [detect, megalinter, molecule]
     if: always()
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     steps:
       - env:
           RESULTS: ${{ join(needs.*.result, ' ') }}
